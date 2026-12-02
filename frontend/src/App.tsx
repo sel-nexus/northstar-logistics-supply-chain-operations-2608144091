@@ -4,6 +4,7 @@ import { api } from './api';
 import type { User } from './types';
 import Login from './pages/Login';
 import Inventory from './pages/Inventory';
+import Suppliers from './pages/Suppliers';
 import { Layout } from './components/Layout';
 
 /** Restore the server session and guard the working inventory route. */
@@ -26,6 +27,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/inventory" replace /> : <Login onLogin={setUser} />} />
         <Route path="/inventory" element={user ? <Layout user={user} onSignOut={signOut}><Inventory user={user} /></Layout> : <Navigate to="/login" replace />} />
+        <Route path="/suppliers" element={user ? <Layout user={user} onSignOut={signOut}><Suppliers user={user} /></Layout> : <Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to={user ? '/inventory' : '/login'} replace />} />
       </Routes>
     </BrowserRouter>

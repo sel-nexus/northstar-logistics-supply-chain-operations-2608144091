@@ -6,3 +6,9 @@ export interface StockItem {
   status: 'Healthy' | 'Low Stock' | 'Out of Stock';
 }
 export interface StockPage { items: StockItem[]; total: number; limit: number; offset: number }
+export interface SupplierPrice { sku: string; unit_price: string }
+export interface Supplier {
+  id: number; code: string; company: string; contact_name: string; email: string;
+  region: string; lead_days: number; active: boolean; prices: SupplierPrice[];
+}
+export interface SupplierPage { items: Supplier[]; total: number; limit: number; offset: number }

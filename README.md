@@ -1,6 +1,6 @@
-# Northstar Logistics — inventory slice
+# Northstar Logistics — inventory and suppliers
 
-Internal warehouse inventory workbench built with FastAPI, PostgreSQL, and Vite/React. This first slice includes authentication, warehouse-level stock search and filters, and reasoned adjustments recorded atomically in the audit ledger. Suppliers, purchase orders, shipments and audit browsing are not implemented in this slice.
+Internal warehouse inventory workbench built with FastAPI, PostgreSQL, and Vite/React. The implemented slices include authentication, warehouse-level stock search and filters, reasoned adjustments recorded atomically in the audit ledger, and supplier management. Purchase orders, shipments and audit browsing are not implemented in these slices.
 
 ## Run with Docker Compose
 
@@ -41,6 +41,8 @@ Choose an account on the login screen; each uses password `Northstar123!`:
 
 All roles can read inventory; coordinators and managers can adjust it. That adjustment boundary is an inferred conservative choice, not a specified PRD restriction. The status rule is also inferred: zero is Out of Stock, positive on-hand at or below the threshold is Low Stock, otherwise Healthy. Adjustments require a nonzero whole-number delta and reason; negative totals are rejected. Each accepted adjustment locks the position and commits its prior and new quantities and actor in one transaction.
 
+Supplier codes and SKU prices are normalized to uppercase; supplier codes are unique and each supplier has at most one nonnegative, two-decimal price per existing inventory SKU. This pricing association and the validation limits are inferred. All signed-in staff can read suppliers; procurement and managers can create, edit and reactivate them, while only managers can deactivate them. Supplier edits replace the complete price list, and deactivation retains the record. Seeded suppliers are inserted only when their code is absent; existing records and prices are never reset.
+
 The seed is enabled by `SEED_ON_STARTUP=true` and must be disabled for production. Seeded credentials, development database credentials and HTTP cookies are not suitable for production. Set `COOKIE_SECURE=true` behind HTTPS, supply a unique secret from a secret manager, and configure deployment-specific CORS and PostgreSQL TLS. The session cookie is HttpOnly and SameSite=Strict; a short-lived bearer token is also returned for API clients. Logging out clears the browser cookie but does not revoke a previously issued bearer token, which remains valid until expiry. This slice does not implement user provisioning, token revocation or rate limiting.
 
 ## Tests
@@ -49,6 +51,7 @@ Backend tests create and drop a uniquely named isolated PostgreSQL database. The
 
 ```sh
 PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_auth_inventory.py
+PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_supplier.py
 ```
 
-From `frontend`, run `node node_modules/vitest/vitest.mjs run src/inventory.test.tsx` and `npm run build`. `frontend/e2e/inventory.spec.ts` targets running tiers and a seeded PostgreSQL database; from `frontend`, set `E2E_BASE_URL` if needed and run `node node_modules/@playwright/test/cli.js test` after the services are running. The browser journey modifies the selected stock position by one unit. Playwright is pinned to 1.64.1 with the Chromium channel; E2E is intentionally deferred to the parent run.
+From `frontend`, run `node node_modules/vitest/vitest.mjs run src/inventory.test.tsx src/supplier.test.tsx` and `npm run build`. The supplier browser spec creates and deactivates a uniquely coded test supplier and is deferred to the parent run. `frontend/e2e/inventory.spec.ts` targets running tiers and a seeded PostgreSQL database; from `frontend`, set `E2E_BASE_URL` if needed and run `node node_modules/@playwright/test/cli.js test` after the services are running. The browser journey modifies the selected stock position by one unit. Playwright is pinned to 1.64.1 with the Chromium channel; E2E is intentionally deferred to the parent run.

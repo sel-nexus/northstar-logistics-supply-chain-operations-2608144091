@@ -4,6 +4,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from app.core.security import hash_password
 from app.models.inventory import InventoryItem
+from app.models.supplier import Supplier, SupplierPrice
 from app.models.user import User
 
 
@@ -24,4 +25,14 @@ def seed_database(db: Session) -> None:
     ]
     for sku, name, category, warehouse, location, on_hand, reserved, threshold, cost in rows:
         db.execute(insert(InventoryItem).values(sku=sku, name=name, category=category, warehouse=warehouse, location=location, on_hand=on_hand, reserved=reserved, reorder_threshold=threshold, unit_cost=Decimal(cost)).on_conflict_do_nothing(constraint="uq_inventory_sku_warehouse"))
+    suppliers = [
+        ("SUP-1001", "Sierra Metals Supply", "Elena Ruiz", "elena@sierrametals.example.com", "West", 12, [("RM-1042", "41.75")]),
+        ("SUP-1014", "Midland Packaging Co.", "Daniel Brooks", "daniel@midlandpack.example.com", "Midwest", 8, [("PK-2210", "1.72"), ("PK-2245", "2.25")]),
+        ("SUP-1032", "Atlantic Industrial Parts", "Priya Shah", "priya@atlanticparts.example.com", "Southeast", 16, [("SP-4106", "13.90"), ("SP-4199", "20.50")]),
+    ]
+    for code, company, contact, email, region, lead_days, prices in suppliers:
+        supplier_id = db.scalar(insert(Supplier).values(code=code, company=company, contact_name=contact, email=email, region=region, lead_days=lead_days, active=True).on_conflict_do_nothing(index_elements=["code"]).returning(Supplier.id))
+        if supplier_id is not None:
+            for sku, price in prices:
+                db.add(SupplierPrice(supplier_id=supplier_id, sku=sku, unit_price=Decimal(price)))
     db.commit()

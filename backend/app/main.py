@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.seed import seed_database
-from app.routers import auth, inventory
+from app.routers import auth, inventory, supplier
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +33,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Northstar Logistics API", version="1.0.0", description="Warehouse inventory operations", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings.CORS_ORIGINS.split(",") if x.strip()], allow_credentials=True, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings.CORS_ORIGINS.split(",") if x.strip()], allow_credentials=True, allow_methods=["GET", "POST", "PUT", "PATCH"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(auth.router)
 app.include_router(inventory.router)
+app.include_router(supplier.router)
 
 
 @app.get("/api/health", tags=["health"])
