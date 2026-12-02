@@ -1,6 +1,7 @@
 """Validate supplier records and SKU prices at the API boundary."""
 import re
 from decimal import Decimal
+from html import unescape
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -27,6 +28,23 @@ class SupplierInput(BaseModel):
     region: str = Field(min_length=1, max_length=120)
     lead_days: int = Field(strict=True, ge=0, le=3650)
     prices: list[PriceInput] = Field(default_factory=list, max_length=100)
+
+    @field_validator("company", "contact_name", "email", "region")
+    @classmethod
+    def reject_markup(cls, value: str) -> str:
+        """Reject markup, including entity-encoded markup, in plain-text fields.
+
+        Output consumers must still escape text for their own rendering context.
+        """
+        decoded = value
+        while True:
+            expanded = unescape(decoded)
+            if expanded == decoded:
+                break
+            decoded = expanded
+        if '<' in decoded or '>' in decoded:
+            raise ValueError("Markup is not allowed")
+        return value
 
     @field_validator("code")
     @classmethod

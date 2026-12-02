@@ -2,6 +2,7 @@
 from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from app.schemas.supplier import SupplierInput
 
 State = Literal['Scheduled', 'In Transit', 'Customs Hold', 'Delayed', 'Delivered']
 
@@ -16,6 +17,12 @@ class ShipmentInput(BaseModel):
     warehouse: str = Field(min_length=1, max_length=120)
     promised_date: date
     eta: date
+
+    @field_validator('carrier', 'origin', 'warehouse')
+    @classmethod
+    def reject_markup(cls, value: str) -> str:
+        """Apply the shared plain-text policy to shipment fields."""
+        return SupplierInput.reject_markup(value)
 
     @field_validator('tracking_reference', mode='before')
     @classmethod
@@ -32,11 +39,23 @@ class ShipmentUpdate(BaseModel):
     carrier: str | None = Field(default=None, min_length=1, max_length=120)
     reason: str | None = Field(default=None, min_length=1, max_length=500)
 
+    @field_validator('carrier', 'reason')
+    @classmethod
+    def reject_markup(cls, value: str | None) -> str | None:
+        """Reject markup in supplied carrier overrides and audit reasons."""
+        return SupplierInput.reject_markup(value) if value is not None else None
+
 
 class ReasonInput(BaseModel):
     """Require an explanation for escalation or resolution."""
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator('reason')
+    @classmethod
+    def reject_markup(cls, value: str) -> str:
+        """Reject markup in escalation and resolution reasons."""
+        return SupplierInput.reject_markup(value)
 
 
 class ShipmentRead(BaseModel):

@@ -51,13 +51,41 @@ The seed is enabled by `SEED_ON_STARTUP=true` and must be disabled for productio
 
 ## Tests
 
-Backend tests create and drop a uniquely named isolated PostgreSQL database. They require a reachable PostgreSQL maintenance database and a user with `CREATEDB` privileges. They never use the application database. By default they connect to `postgresql+psycopg://agent@127.0.0.1:5432/postgres`; set `TEST_DATABASE_URL` to another **test-only** maintenance URL as needed. From `backend`:
+Backend tests create and drop a uniquely named isolated PostgreSQL database per module. They require a reachable PostgreSQL maintenance database and a user with `CREATEDB` privileges. They never use the application database. By default they connect to `postgresql+psycopg://agent@127.0.0.1:5432/postgres`; set `TEST_DATABASE_URL` to another **test-only** maintenance URL as needed. Install the backend dependencies and activate the virtual environment as described above. From `backend`:
 
 ```sh
-PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_auth_inventory.py
-PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_supplier.py
-PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_order.py
-PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_shipment.py
+# Complete backend suite, including unit, API, security and cross-feature integration tests
+python -m pytest -q tests
+
+# API and security tests only
+python -m pytest -q tests/test_auth_inventory.py tests/test_supplier.py tests/test_order.py tests/test_shipment.py tests/test_critic_api.py tests/test_security_constraints.py
+
+# Cross-feature integration tests only
+python -m pytest -q tests/test_cross_feature.py
 ```
 
-From `frontend`, run `node node_modules/vitest/vitest.mjs run src/inventory.test.tsx src/supplier.test.tsx src/order.test.tsx src/shipment.test.tsx` and `npm run build`. The orders browser spec creates and receives stock; the supplier spec creates and deactivates a uniquely coded supplier; the shipment spec creates and updates a shipment. Browser execution is deferred to the parent run. `frontend/e2e/inventory.spec.ts` targets running tiers and a seeded PostgreSQL database; from `frontend`, set `E2E_BASE_URL` if needed and run `node node_modules/@playwright/test/cli.js test` after the services are running. The inventory browser journey modifies the selected stock position by one unit. Playwright is pinned to 1.64.1 with the Chromium channel.
+From `frontend`, after installing dependencies:
+
+```sh
+# Complete frontend unit/component suite (all src/**/*.test.ts and .test.tsx)
+node node_modules/vitest/vitest.mjs run
+
+# Type-check and production build
+npm run build
+```
+
+### Browser tests
+
+Run Playwright on POSIX with PostgreSQL reachable and backend dependencies installed. The suite starts its own backend and Vite servers on ports 8000 and 5173; do not run existing services on those ports. It creates, migrates and seeds a uniquely named disposable database, then drops it on graceful shutdown. The PostgreSQL role must have `CREATEDB` and permission to drop its own databases. A hard kill, lost connection or failed cleanup may leave an orphan for manual inspection. Do not use an application database as the test target.
+
+Set `E2E_DATABASE_URL` to an explicit PostgreSQL maintenance URL with host, user and database `postgres` (only `sslmode` is allowed as a URL query parameter), unset any `PG*` environment variables, and provide a unique `JWT_SECRET` of at least 32 characters. `E2E_PYTHON` selects the Python interpreter containing the backend dependencies and defaults to `python3`; use an absolute path if using a virtual environment. `E2E_PASSWORD` must match the seeded account password for the manual sign-in test. For example, from `frontend`:
+
+```sh
+export E2E_DATABASE_URL='postgresql+psycopg://agent@127.0.0.1:5432/postgres'
+export JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export E2E_PYTHON="$HOME/venvs/northstar/bin/python"
+export E2E_PASSWORD='Northstar123!'
+node node_modules/@playwright/test/cli.js test
+```
+
+Do not set `E2E_BASE_URL`; the configuration rejects it. Playwright 1.64.1 uses the Chromium channel. The browser journeys modify data only in the disposable database, including inventory adjustments, orders, suppliers and shipments.

@@ -1,9 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support';
 
 test('create, submit, approve and receive a multi-line order', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto('/login');
   await page.getByLabel('Demo account').selectOption('manager@example.com');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -13,7 +10,7 @@ test('create, submit, approve and receive a multi-line order', async ({ page }) 
   const po = `PO-E2E-${Date.now()}`;
   await page.getByRole('button', { name: 'New order' }).click();
   await page.getByLabel('PO number').fill(po);
-  await page.getByLabel('Supplier').selectOption({ label: 'Sierra Metals Supply' });
+  await page.getByLabel('Supplier', { exact: true }).selectOption({ label: 'Sierra Metals Supply' });
   await page.getByLabel('Destination warehouse').selectOption({ label: 'Reno DC' });
   await page.getByLabel('Expected delivery date').fill('2027-10-01');
   await page.getByLabel('SKU 1').fill('RM-1042');
@@ -23,7 +20,11 @@ test('create, submit, approve and receive a multi-line order', async ({ page }) 
   await page.getByLabel('SKU 2').fill('PK-2210');
   await page.getByLabel('Ordered quantity 2').fill('3');
   await page.getByLabel('Unit price 2').fill('1.72');
+  const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/orders' && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Create draft' }).click();
+  const response = await created;
+  expect(response.ok()).toBeTruthy();
+  expect((await response.json()).po_number).toBe(po);
   const row = page.getByRole('row').filter({ hasText: po });
   await expect(row).toContainText('Draft');
   await row.getByRole('button', { name: 'Submit' }).click();
@@ -47,5 +48,54 @@ test('create, submit, approve and receive a multi-line order', async ({ page }) 
   const after = Object.fromEntries(stockAfter.items.map((item: { sku: string; on_hand: number }) => [item.sku, item.on_hand]));
   expect(Number(after['RM-1042'])).toBe(Number(before['RM-1042']) + 5);
   expect(Number(after['PK-2210'])).toBe(Number(before['PK-2210']) + 3);
-  expect(errors).toEqual([]);
 });
+
+for (const action of ['reject', 'cancel'] as const) {
+  test(`manager ${action}s an order and the transition persists in audit`, async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Demo account').selectOption('manager@example.com');
+    const login = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/auth/login' && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const identity = (await (await login).json()).user;
+    await page.getByRole('link', { name: 'Orders' }).click();
+    const po = `PO-${action.toUpperCase()}-${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+    await page.getByRole('button', { name: 'New order' }).click();
+    await page.getByLabel('PO number').fill(po);
+    await page.getByLabel('Supplier', { exact: true }).selectOption({ label: 'Sierra Metals Supply' });
+    await page.getByLabel('Destination warehouse').selectOption({ label: 'Reno DC' });
+    await page.getByLabel('Expected delivery date').fill('2027-10-01');
+    await page.getByLabel('SKU 1').fill('RM-1042');
+    await page.getByLabel('Ordered quantity 1').fill('1');
+    await page.getByLabel('Unit price 1').fill('41.75');
+    const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/orders' && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Create draft' }).click();
+    const creation = await created;
+    expect(creation.status()).toBe(201);
+    const order = await creation.json();
+    expect(order.po_number).toBe(po);
+    const row = page.getByRole('row').filter({ hasText: po });
+    await expect(row).toContainText('Draft');
+    await row.getByRole('button', { name: 'Submit' }).click();
+    await expect(row).toContainText('Pending Approval');
+    if (action === 'cancel') page.once('dialog', dialog => dialog.accept());
+    const transition = page.waitForResponse(response => new URL(response.url()).pathname === `/api/v1/orders/${order.id}/actions/${action}` && response.request().method() === 'POST');
+    await row.getByRole('button', { name: action === 'reject' ? 'Reject' : 'Cancel order' }).click();
+    const updated = await transition;
+    expect(updated.ok()).toBeTruthy();
+    const status = action === 'reject' ? 'Rejected' : 'Cancelled';
+    expect((await updated.json()).status).toBe(status);
+    await expect(row).toContainText(status);
+    await page.reload();
+    await expect(row).toContainText(status);
+    const detail = await page.request.get(`/api/v1/orders/${order.id}`);
+    expect(detail.ok()).toBeTruthy();
+    expect(await detail.json()).toMatchObject({ po_number: po, status });
+    const history = await page.request.get(`/api/v1/orders/${order.id}/audit`);
+    expect(history.ok()).toBeTruthy();
+    expect(await history.json()).toEqual(expect.arrayContaining([expect.objectContaining({ actor_name: identity.name, entity_reference: po, action, previous_value: 'Pending Approval', new_value: status })]));
+    await page.getByRole('link', { name: 'Audit' }).click();
+    const auditRow = page.getByRole('row').filter({ hasText: po }).filter({ has: page.getByRole('cell', { name: action, exact: true }) });
+    await expect(auditRow).toContainText(identity.name);
+    await expect(auditRow).toContainText(status);
+  });
+}

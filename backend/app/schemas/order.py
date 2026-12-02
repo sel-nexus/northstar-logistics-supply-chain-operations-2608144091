@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from app.schemas.supplier import PriceInput
+from app.schemas.supplier import PriceInput, SupplierInput
 
 
 class LineInput(PriceInput):
@@ -18,6 +18,12 @@ class OrderInput(BaseModel):
     warehouse: str = Field(min_length=1, max_length=120)
     expected_date: date
     lines: list[LineInput] = Field(min_length=1, max_length=100)
+
+    @field_validator("warehouse")
+    @classmethod
+    def reject_markup(cls, value: str) -> str:
+        """Require plain text for the destination name."""
+        return SupplierInput.reject_markup(value)
 
     @field_validator("po_number")
     @classmethod

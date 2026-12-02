@@ -26,8 +26,15 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
   return (
     <div className="login-page">
       <div className="login-intro">
-        <div className="brand"><span className="brand-mark">✦</span><span>northstar<small>LOGISTICS</small></span></div>
-        <div className="intro-copy"><span className="eyebrow">NORTHSTAR OPERATIONS</span><h1>Clarity across<br />your supply chain.</h1><p>A shared workspace for the people keeping goods moving.</p></div>
+        <div className="brand">
+          <span className="brand-mark">✦</span>
+          <span>northstar<small>LOGISTICS</small></span>
+        </div>
+        <div className="intro-copy">
+          <span className="eyebrow">NORTHSTAR OPERATIONS</span>
+          <h1>Clarity across<br />your supply chain.</h1>
+          <p>A shared workspace for the people keeping goods moving.</p>
+        </div>
         <span className="intro-foot">WAREHOUSE OPERATIONS / INTERNAL ACCESS</span>
       </div>
       <div className="login-content">
@@ -36,16 +43,33 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
           <h2>Sign in to Northstar</h2>
           <p>Use your staff credentials to access your workspace.</p>
           <label htmlFor="demo">Demo account</label>
-          <select id="demo" defaultValue="" onChange={event => { setEmail(event.target.value); setPassword(event.target.value ? 'Northstar123!' : ''); }}>
+          <select
+            id="demo"
+            defaultValue=""
+            onChange={event => {
+              setEmail(event.target.value);
+              setPassword(event.target.value ? 'Northstar123!' : '');
+            }}
+          >
             <option value="">Choose an account</option>
-            {accounts.map(account => <option key={account.email} value={account.email}>{account.label}</option>)}
+            {accounts.map(account => (
+              <option key={account.email} value={account.email}>{account.label}</option>
+            ))}
           </select>
           <label htmlFor="email">Email address</label>
-          <input id="email" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} />
+          <input
+            id="email" type="email" autoComplete="username" required value={email}
+            onChange={event => setEmail(event.target.value)}
+          />
           <label htmlFor="password">Password</label>
-          <input id="password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} />
+          <input
+            id="password" type="password" autoComplete="current-password" required value={password}
+            onChange={event => setPassword(event.target.value)}
+          />
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="primary login-button" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button className="primary login-button" disabled={busy}>
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
           <p className="login-note">Internal use only · Demo accounts are for local development.</p>
         </form>
       </div>

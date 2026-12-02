@@ -10,6 +10,8 @@ __pycache__/
 .env.*.local
 .pytest_cache/
 coverage/
+test-results/
+playwright-report/
 .DS_Store
 PLAN.md
 todos.yaml

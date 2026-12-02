@@ -2,6 +2,7 @@
 from decimal import Decimal
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from app.schemas.supplier import SupplierInput
 
 
 class InventoryRead(BaseModel):
@@ -40,7 +41,7 @@ class Adjustment(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("Reason is required")
-        return value
+        return SupplierInput.reject_markup(value)
 
     @field_validator("delta")
     @classmethod

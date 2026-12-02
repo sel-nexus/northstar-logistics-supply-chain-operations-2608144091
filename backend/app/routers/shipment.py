@@ -1,7 +1,7 @@
 """Expose shipment and warehouse management to authenticated staff."""
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -17,7 +17,18 @@ router = APIRouter(prefix='/api/v1', tags=['shipments'])
 class WarehouseStatus(BaseModel):
     """Describe the requested warehouse availability."""
     model_config = ConfigDict(extra='forbid')
-    active: bool
+    active: StrictBool
+
+
+class WarehouseRead(WarehouseStatus):
+    """Expose a warehouse and its availability to staff."""
+    name: str
+
+
+@router.get('/warehouses', response_model=list[WarehouseRead])
+def warehouse_listing(db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(current_user)]) -> list[WarehouseRead]:
+    """List all warehouses, including inactive destinations."""
+    return [WarehouseRead(name=warehouse.name, active=warehouse.active) for warehouse in db.scalars(select(Warehouse).order_by(Warehouse.name)).all()]
 
 
 @router.get('/shipments', response_model=ShipmentPage)
