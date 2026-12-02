@@ -15,3 +15,7 @@ export interface SupplierPage { items: Supplier[]; total: number; limit: number;
 export interface OrderLine { id: number; sku: string; quantity: number; received: number; unit_price: string }
 export interface Order { id: number; po_number: string; supplier_id: number; supplier: string; warehouse: string; expected_date: string; status: string; lines: OrderLine[]; total: string }
 export interface OrderPage { items: Order[]; total: number; limit: number; offset: number }
+export interface Shipment { id: number; tracking_reference: string; carrier: string; order_id: number | null; origin: string; warehouse: string; promised_date: string; eta: string; status: string; exception_reason: string | null; escalated: boolean }
+export interface ShipmentPage { items: Shipment[]; total: number; limit: number; offset: number }
+export interface AuditEntry { entity_type: string; actor_name: string; entity_reference: string; action: string; previous_value: string; new_value: string; reason: string | null; created_at: string }
+export interface AuditPage { items: AuditEntry[]; total: number; limit: number; offset: number }

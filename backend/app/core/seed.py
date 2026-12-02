@@ -1,6 +1,6 @@
 """Seed a repeatable local operating picture and demo identities."""
 from decimal import Decimal
-from datetime import date
+from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -8,6 +8,7 @@ from app.core.security import hash_password
 from app.models.inventory import InventoryItem
 from app.models.order import Warehouse, PurchaseOrder, OrderLine, OrderAudit
 from app.models.supplier import Supplier, SupplierPrice
+from app.models.shipment import Shipment, ShipmentAudit
 from app.models.user import User
 
 
@@ -47,4 +48,21 @@ def seed_database(db: Session) -> None:
         if order_id is not None:
             db.add(OrderLine(order_id=order_id, sku="RM-1042", quantity=40, received=0, unit_price=Decimal("41.75")))
             db.add(OrderAudit(order_id=order_id, actor_id=manager.id, actor_name=manager.name, entity_reference="PO-2025-104", action="approve", previous_value="Pending Approval", new_value="Approved"))
+    seeded_order = db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == 'PO-2025-104'))
+    coordinator = db.scalar(select(User).where(User.email == 'coordinator@example.com'))
+    if manager and coordinator:
+        history = [
+            ('SHP-25018', 'Cascade Freight', 'Sacramento, CA', 'Reno DC', date(2025, 6, 20), date(2025, 6, 23), 'Delayed', 'Weather disruption at Donner Pass', True, seeded_order.id if seeded_order else None),
+            ('SHP-25032', 'Meridian Transport', 'Dayton, OH', 'Columbus DC', date(2025, 7, 8), date(2025, 7, 8), 'Delivered', None, False, None),
+            ('SHP-25041', 'Cascade Freight', 'Savannah, GA', 'Atlanta DC', date(2025, 7, 14), date(2025, 7, 15), 'In Transit', None, False, None),
+        ]
+        for ref, carrier, origin, destination, promised, eta, status, reason, escalated, order_id in history:
+            shipment_id = db.scalar(insert(Shipment).values(tracking_reference=ref, carrier=carrier, order_id=order_id, origin=origin, warehouse=destination, promised_date=promised, eta=eta, status=status, exception_reason=reason, escalated=escalated).on_conflict_do_nothing(index_elements=['tracking_reference']).returning(Shipment.id))
+            if shipment_id is not None:
+                recorded = datetime(promised.year, promised.month, promised.day, 14, 30, tzinfo=timezone.utc)
+                db.add(ShipmentAudit(shipment_id=shipment_id, actor_id=coordinator.id, actor_name=coordinator.name, entity_reference=ref, action='status', previous_value='Scheduled', new_value=status, reason=reason, created_at=recorded))
+                if eta != promised:
+                    db.add(ShipmentAudit(shipment_id=shipment_id, actor_id=coordinator.id, actor_name=coordinator.name, entity_reference=ref, action='eta', previous_value=promised.isoformat(), new_value=eta.isoformat(), reason=reason, created_at=recorded))
+                if escalated:
+                    db.add(ShipmentAudit(shipment_id=shipment_id, actor_id=coordinator.id, actor_name=coordinator.name, entity_reference=ref, action='escalate', previous_value='false', new_value='true', reason='Carrier reroute requested', created_at=recorded))
     db.commit()
