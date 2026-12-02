@@ -12,3 +12,6 @@ export interface Supplier {
   region: string; lead_days: number; active: boolean; prices: SupplierPrice[];
 }
 export interface SupplierPage { items: Supplier[]; total: number; limit: number; offset: number }
+export interface OrderLine { id: number; sku: string; quantity: number; received: number; unit_price: string }
+export interface Order { id: number; po_number: string; supplier_id: number; supplier: string; warehouse: string; expected_date: string; status: string; lines: OrderLine[]; total: string }
+export interface OrderPage { items: Order[]; total: number; limit: number; offset: number }

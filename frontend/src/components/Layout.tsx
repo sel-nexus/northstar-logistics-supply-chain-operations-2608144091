@@ -4,7 +4,8 @@ import type { User } from '../types';
 
 /** Frame the working screen with identity and sign-out controls. */
 export function Layout({ user, onSignOut, children }: { user: User; onSignOut: () => void; children: ReactNode }) {
-  const section = useLocation().pathname.startsWith('/suppliers') ? 'Suppliers' : 'Inventory';
+  const path = useLocation().pathname;
+  const section = path.startsWith('/orders') ? 'Orders' : path.startsWith('/suppliers') ? 'Suppliers' : 'Inventory';
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -14,6 +15,7 @@ export function Layout({ user, onSignOut, children }: { user: User; onSignOut: (
         <nav aria-label="Workspace navigation" className="workspace-nav">
           <NavLink to="/inventory" aria-label="Inventory" title="Inventory"><span aria-hidden="true">▦</span><span className="nav-text">Inventory</span></NavLink>
           <NavLink to="/suppliers" aria-label="Suppliers" title="Suppliers"><span aria-hidden="true">◇</span><span className="nav-text">Suppliers</span></NavLink>
+          <NavLink to="/orders" aria-label="Orders" title="Orders"><span aria-hidden="true">▤</span><span className="nav-text">Orders</span></NavLink>
         </nav>
         <div className="sidebar-foot">OPERATIONS PLATFORM<br /><strong>Warehouse workspace</strong></div>
       </aside>

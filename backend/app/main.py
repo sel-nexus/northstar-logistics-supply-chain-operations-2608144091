@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.seed import seed_database
-from app.routers import auth, inventory, supplier
+from app.routers import auth, inventory, supplier, order
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +37,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings.CO
 app.include_router(auth.router)
 app.include_router(inventory.router)
 app.include_router(supplier.router)
+app.include_router(order.router)
 
 
 @app.get("/api/health", tags=["health"])

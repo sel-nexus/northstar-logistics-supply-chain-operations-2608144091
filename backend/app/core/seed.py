@@ -1,9 +1,12 @@
 """Seed a repeatable local operating picture and demo identities."""
 from decimal import Decimal
+from datetime import date
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from app.core.security import hash_password
 from app.models.inventory import InventoryItem
+from app.models.order import Warehouse, PurchaseOrder, OrderLine, OrderAudit
 from app.models.supplier import Supplier, SupplierPrice
 from app.models.user import User
 
@@ -25,6 +28,8 @@ def seed_database(db: Session) -> None:
     ]
     for sku, name, category, warehouse, location, on_hand, reserved, threshold, cost in rows:
         db.execute(insert(InventoryItem).values(sku=sku, name=name, category=category, warehouse=warehouse, location=location, on_hand=on_hand, reserved=reserved, reorder_threshold=threshold, unit_cost=Decimal(cost)).on_conflict_do_nothing(constraint="uq_inventory_sku_warehouse"))
+    for warehouse in {row[3] for row in rows}:
+        db.execute(insert(Warehouse).values(name=warehouse, active=True).on_conflict_do_nothing(index_elements=["name"]))
     suppliers = [
         ("SUP-1001", "Sierra Metals Supply", "Elena Ruiz", "elena@sierrametals.example.com", "West", 12, [("RM-1042", "41.75")]),
         ("SUP-1014", "Midland Packaging Co.", "Daniel Brooks", "daniel@midlandpack.example.com", "Midwest", 8, [("PK-2210", "1.72"), ("PK-2245", "2.25")]),
@@ -35,4 +40,11 @@ def seed_database(db: Session) -> None:
         if supplier_id is not None:
             for sku, price in prices:
                 db.add(SupplierPrice(supplier_id=supplier_id, sku=sku, unit_price=Decimal(price)))
+    supplier = db.scalar(select(Supplier).where(Supplier.code == "SUP-1001"))
+    manager = db.scalar(select(User).where(User.email == "manager@example.com"))
+    if supplier and manager:
+        order_id = db.scalar(insert(PurchaseOrder).values(po_number="PO-2025-104", supplier_id=supplier.id, warehouse="Reno DC", expected_date=date(2025, 6, 20), status="Approved").on_conflict_do_nothing(index_elements=["po_number"]).returning(PurchaseOrder.id))
+        if order_id is not None:
+            db.add(OrderLine(order_id=order_id, sku="RM-1042", quantity=40, received=0, unit_price=Decimal("41.75")))
+            db.add(OrderAudit(order_id=order_id, actor_id=manager.id, actor_name=manager.name, entity_reference="PO-2025-104", action="approve", previous_value="Pending Approval", new_value="Approved"))
     db.commit()

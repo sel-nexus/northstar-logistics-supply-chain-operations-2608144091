@@ -1,6 +1,6 @@
-# Northstar Logistics — inventory and suppliers
+# Northstar Logistics — inventory, suppliers and orders
 
-Internal warehouse inventory workbench built with FastAPI, PostgreSQL, and Vite/React. The implemented slices include authentication, warehouse-level stock search and filters, reasoned adjustments recorded atomically in the audit ledger, and supplier management. Purchase orders, shipments and audit browsing are not implemented in these slices.
+Internal warehouse inventory workbench built with FastAPI, PostgreSQL, and Vite/React. The implemented slices include authentication, warehouse-level stock search and filters, reasoned adjustments recorded atomically in the audit ledger, supplier management, and purchase order approval and receiving. Shipments and unified audit browsing are not implemented in these slices.
 
 ## Run with Docker Compose
 
@@ -43,6 +43,8 @@ All roles can read inventory; coordinators and managers can adjust it. That adju
 
 Supplier codes and SKU prices are normalized to uppercase; supplier codes are unique and each supplier has at most one nonnegative, two-decimal price per existing inventory SKU. This pricing association and the validation limits are inferred. All signed-in staff can read suppliers; procurement and managers can create, edit and reactivate them, while only managers can deactivate them. Supplier edits replace the complete price list, and deactivation retains the record. Seeded suppliers are inserted only when their code is absent; existing records and prices are never reset.
 
+Orders require an active supplier and active destination. Migration 003 registers existing inventory warehouse names as active; the seed inserts its own destinations without reactivating existing records. An inferred conservative rule requires every ordered SKU to already have a stock position at that destination: no location, category, cost or reorder settings are invented. Procurement and managers create and submit drafts; only managers approve, reject or cancel in-progress orders. Coordinators and managers receive. Rejected, cancelled and fully received orders are terminal; cancellation after partial receipt retains already received stock. Receipts require distinct positive whole-number lines and cannot exceed the remaining quantity. Order, line and inventory locks serialize concurrent receipts and stock adjustments, and the order audit entry and all changes commit together. Order history is available at `/api/v1/orders/{id}/audit`; inventory adjustments remain in the existing inventory audit table. These choices are inferred and need operational review.
+
 The seed is enabled by `SEED_ON_STARTUP=true` and must be disabled for production. Seeded credentials, development database credentials and HTTP cookies are not suitable for production. Set `COOKIE_SECURE=true` behind HTTPS, supply a unique secret from a secret manager, and configure deployment-specific CORS and PostgreSQL TLS. The session cookie is HttpOnly and SameSite=Strict; a short-lived bearer token is also returned for API clients. Logging out clears the browser cookie but does not revoke a previously issued bearer token, which remains valid until expiry. This slice does not implement user provisioning, token revocation or rate limiting.
 
 ## Tests
@@ -52,6 +54,7 @@ Backend tests create and drop a uniquely named isolated PostgreSQL database. The
 ```sh
 PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_auth_inventory.py
 PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_supplier.py
+PYTHONPATH=. "$HOME/venvs/northstar/bin/python" -m pytest -q tests/test_order.py
 ```
 
-From `frontend`, run `node node_modules/vitest/vitest.mjs run src/inventory.test.tsx src/supplier.test.tsx` and `npm run build`. The supplier browser spec creates and deactivates a uniquely coded test supplier and is deferred to the parent run. `frontend/e2e/inventory.spec.ts` targets running tiers and a seeded PostgreSQL database; from `frontend`, set `E2E_BASE_URL` if needed and run `node node_modules/@playwright/test/cli.js test` after the services are running. The browser journey modifies the selected stock position by one unit. Playwright is pinned to 1.64.1 with the Chromium channel; E2E is intentionally deferred to the parent run.
+From `frontend`, run `node node_modules/vitest/vitest.mjs run src/inventory.test.tsx src/supplier.test.tsx src/order.test.tsx` and `npm run build`. The orders browser spec creates and receives stock and is deferred to the parent run. The supplier browser spec creates and deactivates a uniquely coded test supplier and is deferred to the parent run. `frontend/e2e/inventory.spec.ts` targets running tiers and a seeded PostgreSQL database; from `frontend`, set `E2E_BASE_URL` if needed and run `node node_modules/@playwright/test/cli.js test` after the services are running. The browser journey modifies the selected stock position by one unit. Playwright is pinned to 1.64.1 with the Chromium channel; E2E is intentionally deferred to the parent run.
